@@ -141,6 +141,30 @@ class PlayOsBridge(private val activity: Activity) {
     }
 
     @JavascriptInterface
+    fun desktopStatus(): String = linux.desktopStatus()
+
+    @JavascriptInterface
+    fun installDesktop(): String = linux.installDesktop()
+
+    @JavascriptInterface
+    fun startDesktop(): String = linux.startDesktop()
+
+    @JavascriptInterface
+    fun stopDesktop(): String = linux.stopDesktop()
+
+    @JavascriptInterface
+    fun openDesktop(): Boolean {
+        return try {
+            val prefs = activity.getSharedPreferences("playos_remote", Context.MODE_PRIVATE)
+            val host = prefs.getString("ip", null) ?: wifiIp()
+            if (host.isBlank() || host == "Sem Wi-Fi") return false
+            val address = "http://" + host + ":6080/vnc.html?host=" + host + "&port=6080&autoconnect=true&resize=scale"
+            activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(address)))
+            true
+        } catch (_: Exception) { false }
+    }
+
+    @JavascriptInterface
     fun linuxStatus(): String = linux.status()
 
     @JavascriptInterface
