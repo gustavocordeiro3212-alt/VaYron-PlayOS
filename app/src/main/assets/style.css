@@ -52,3 +52,7 @@ body.mode-pc .pill{color:#a9d0ff;border-color:#4775a34a;background:#326da51c}
 body.mode-pc .eyebrow{color:#8dbfff}
 body.mode-pc .connect-form input{border-radius:7px}
 body.mode-pc .linux-panel{border-color:#42658b}
+
+.mode-switch-home{width:max-content;max-width:100%;margin:0 auto 18px;display:flex;justify-content:center}
+.mode-switch-home .mode{padding:12px 18px}
+@media(max-width:390px){.mode-switch-home{width:100%}.mode-switch-home .mode{flex:1;padding:11px 8px}}
