@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08090d">
+  <title>VaYron PlayOS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">V</span><span>VaYron<span class="muted"> PlayOS</span></span></div>
+      <div class="device"><span class="status-dot"></span><span> A51 · Android 13</span></div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">SEU CENTRO DE JOGOS</div>
+      <h1>Jogue. Explore.<br><span>Vá além.</span></h1>
+      <p>Seu espaço para jogos e experiências em um só lugar.</p>
+      <div class="mode-switch" role="tablist" aria-label="Modo">
+        <button class="mode active" data-mode="console" role="tab" aria-selected="true">▣ Console</button>
+        <button class="mode" data-mode="pc" role="tab" aria-selected="false">⌘ PC</button>
+      </div>
+    </section>
+
+    <section class="section-heading">
+      <div><div class="eyebrow">BIBLIOTECA</div><h2 id="section-title">Modo Console</h2></div>
+      <span class="count">01 ESPAÇO</span>
+    </section>
+
+    <section class="feature-card" id="feature-card">
+      <div class="feature-glow"></div>
+      <div class="feature-content">
+        <span class="pill">EM DESENVOLVIMENTO</span>
+        <h3 id="feature-title">Central de jogos</h3>
+        <p id="feature-copy">Um lugar para organizar e iniciar suas experiências Android.</p>
+        <button class="primary-btn" id="explore-btn">Explorar biblioteca <span>↗</span></button>
+      </div>
+      <div class="orb" aria-hidden="true"><span>V</span></div>
+    </section>
+
+    <section class="quick-grid" aria-label="Atalhos">
+      <article class="quick-card"><span class="quick-icon">▤</span><div><strong>Biblioteca</strong><small>Seus jogos em um só lugar</small></div><span class="arrow">›</span></article>
+      <article class="quick-card"><span class="quick-icon">⌘</span><div><strong>Modo PC</strong><small>Ambiente desktop experimental</small></div><span class="arrow">›</span></article>
+      <article class="quick-card"><span class="quick-icon">⌁</span><div><strong>Controle remoto</strong><small>Conexão com seu Redmi</small></div><span class="arrow">›</span></article>
+      <article class="quick-card"><span class="quick-icon">⚙</span><div><strong>Configurações</strong><small>Preferências do PlayOS</small></div><span class="arrow">›</span></article>
+    </section>
+
+    <footer><span>VaYron PlayOS <b>0.1.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
