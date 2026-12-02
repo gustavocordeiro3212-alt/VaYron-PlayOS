@@ -27,11 +27,20 @@ Central de jogos Android com interface inspirada em PlayStation 5, Steam Deck e 
 - O botão **Abrir no navegador** usa o IP local do A51 (ou o IP pareado no Redmi) e abre a interface noVNC no navegador do aparelho.
 
 ## Configurar o controle remoto
-1. Instale o mesmo APK nos dois aparelhos e conecte-os à mesma rede Wi-Fi.
-2. No A51, toque em **Iniciar servidor**.
-3. No A51, toque em **Ativar controle** e habilite VaYron PlayOS nas configurações de Acessibilidade.
-4. Anote o IP e o PIN exibidos no A51.
-5. No Redmi, informe o IP e PIN e toque em **Parear Redmi**.
+### Na mesma rede Wi-Fi
+1. Instale o APK nos dois aparelhos e conecte-os à mesma rede.
+2. No A51, toque em **Iniciar servidor** e, se quiser controlar toques, habilite VaYron PlayOS em **Acessibilidade**.
+3. Anote o IP e o PIN exibidos no A51.
+4. No Redmi, informe IP e PIN e toque em **Parear Redmi**.
+
+### De qualquer lugar (VPN privada)
+1. Instale **Tailscale** nos dois aparelhos e entre na mesma conta/ rede privada.
+2. No A51, inicie o servidor do PlayOS e habilite Acessibilidade se for controlar a tela.
+3. No app Tailscale do A51, copie o IP Tailscale (normalmente `100.x.x.x`).
+4. No Redmi, conectado ao Tailscale, informe esse IP e o PIN do A51 no PlayOS e toque em **Conectar aparelho**.
+5. Mantenha o A51 ligado, conectado à internet e com o servidor ativo. A primeira conexão pode pedir confirmação de captura de tela no A51.
+
+O PlayOS não faz varredura pública de aparelhos: a descoberta automática não atravessa redes e exporia dispositivos. O Tailscale cria uma rede privada entre os dois. O servidor do PlayOS continua usando HTTP; use-o somente dentro dessa VPN privada, nunca exponha a porta 8765 diretamente à internet.
 
 ## Instalar o Linux
 1. No A51, abra o modo PC e instale o Debian ARM64.
