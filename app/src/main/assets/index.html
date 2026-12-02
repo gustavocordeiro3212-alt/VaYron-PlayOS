@@ -1,56 +1,36 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#08090d">
-  <title>VaYron PlayOS</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090d"><title>VaYron PlayOS</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">V</span><span>VaYron<span class="muted"> PlayOS</span></span></div>
-      <div class="device"><span class="status-dot"></span><span> A51 · Android 13</span></div>
-    </header>
-
-    <section class="hero">
-      <div class="eyebrow">SEU CENTRO DE JOGOS</div>
-      <h1>Jogue. Explore.<br><span>Vá além.</span></h1>
-      <p>Seu espaço para jogos e experiências em um só lugar.</p>
-      <div class="mode-switch" role="tablist" aria-label="Modo">
-        <button class="mode active" data-mode="console" role="tab" aria-selected="true">▣ Console</button>
-        <button class="mode" data-mode="pc" role="tab" aria-selected="false">⌘ PC</button>
-      </div>
-    </section>
-
-    <section class="section-heading">
-      <div><div class="eyebrow">BIBLIOTECA</div><h2 id="section-title">Modo Console</h2></div>
-      <span class="count">01 ESPAÇO</span>
-    </section>
-
-    <section class="feature-card" id="feature-card">
-      <div class="feature-glow"></div>
-      <div class="feature-content">
-        <span class="pill">EM DESENVOLVIMENTO</span>
-        <h3 id="feature-title">Central de jogos</h3>
-        <p id="feature-copy">Um lugar para organizar e iniciar suas experiências Android.</p>
-        <button class="primary-btn" id="explore-btn">Explorar biblioteca <span>↗</span></button>
-      </div>
-      <div class="orb" aria-hidden="true"><span>V</span></div>
-    </section>
-
-    <section class="quick-grid" aria-label="Atalhos">
-      <article class="quick-card"><span class="quick-icon">▤</span><div><strong>Biblioteca</strong><small>Seus jogos em um só lugar</small></div><span class="arrow">›</span></article>
-      <article class="quick-card"><span class="quick-icon">⌘</span><div><strong>Modo PC</strong><small>Ambiente desktop experimental</small></div><span class="arrow">›</span></article>
-      <article class="quick-card"><span class="quick-icon">⌁</span><div><strong>Controle remoto</strong><small>Conexão com seu Redmi</small></div><span class="arrow">›</span></article>
-      <article class="quick-card"><span class="quick-icon">⚙</span><div><strong>Configurações</strong><small>Preferências do PlayOS</small></div><span class="arrow">›</span></article>
-    </section>
-
-    <footer><span>VaYron PlayOS <b>0.1.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
-  </main>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js"></script>
-</body>
-</html>
+<div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+<main class="shell">
+<header class="topbar"><div class="brand"><span class="brand-mark">V</span><span>VaYron<span class="muted"> PlayOS</span></span></div><div class="device"><i class="status-dot"></i><span id="device-label">Android · PlayOS</span></div></header>
+<section class="hero"><div class="eyebrow">SEU CENTRO DE JOGOS</div><h1>Jogue. Explore.<br><span>Vá além.</span></h1><p>Console, biblioteca e controle remoto no mesmo lugar.</p>
+<div class="mode-switch"><button class="mode active" data-mode="console">▣ Console</button><button class="mode" data-mode="pc">⌘ PC</button></div></section>
+<section class="section-heading"><div><div class="eyebrow">PLAYOS</div><h2 id="section-title">Sua biblioteca</h2></div><button class="small-btn" id="refresh-apps">↻ Atualizar</button></section>
+<section class="panel">
+<div class="panel-head"><div><h3>Aplicativos instalados</h3><p>Abra apps do A51 direto pelo PlayOS.</p></div><span class="pill">ANDROID</span></div>
+<div id="app-list" class="app-list"><div class="empty">Carregando biblioteca…</div></div>
+</section>
+<section class="section-heading"><div><div class="eyebrow">REDE LOCAL</div><h2>Controle remoto</h2></div><span class="count">PORTA 8765</span></section>
+<section class="panel">
+<div class="panel-head"><div><h3>Este aparelho é o A51?</h3><p>Inicie o servidor nele para receber comandos do Redmi.</p></div></div>
+<div class="host-info"><div><small>ENDEREÇO IP</small><strong id="host-ip">—</strong></div><div><small>PIN DE PAREAMENTO</small><strong id="host-pin">—</strong></div></div>
+<div class="actions"><button class="primary-btn" id="start-host">Iniciar servidor</button><button class="secondary-btn" id="accessibility">Ativar controle</button></div>
+<p class="hint" id="host-status">A51 e Redmi precisam estar na mesma rede Wi-Fi. Ative a Acessibilidade no A51 para permitir gestos remotos.</p>
+</section>
+<section class="panel">
+<div class="panel-head"><div><h3>Conectar ao A51</h3><p>Use esta parte no Redmi para parear com o servidor.</p></div></div>
+<div class="connect-form"><label>IP do A51<input id="remote-ip" placeholder="Ex.: 192.168.0.15" inputmode="decimal"></label><label>PIN de 6 dígitos<input id="remote-pin" placeholder="123456" inputmode="numeric" maxlength="6"></label><button class="primary-btn" id="pair-btn">Parear Redmi</button></div>
+<div class="remote-pad-wrap"><div class="pad-label">TOUCHPAD REMOTO · TOQUE OU ARRASTE</div><div id="touchpad" class="touchpad"><span>Toque ou deslize aqui</span></div>
+<div class="remote-buttons"><button data-action="BACK">← Voltar</button><button data-action="HOME">⌂ Início</button><button data-action="RECENTS">▢ Recentes</button><button data-action="NOTIFICATIONS">Notificações</button><button data-action="QUICK_SETTINGS">Configurações rápidas</button></div></div>
+<p class="hint" id="remote-status">Primeiro pareie usando o IP e o PIN mostrados no A51.</p>
+</section>
+<section class="section-heading"><div><div class="eyebrow">MODO PC</div><h2>Ambiente desktop</h2></div></section>
+<section class="panel pc-panel"><div class="pc-symbol">⌘</div><div><h3>Base do modo PC</h3><p>O Android continua sendo o sistema principal. Um desktop Linux isolado será uma etapa futura; o A51 tem limitações de RAM e GPU, então isso precisa ser testado antes de prometer desempenho.</p><span class="pill">LINUX · PRÓXIMA ETAPA</span></div></section>
+<footer><span>VaYron PlayOS <b>0.2.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
+</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="app.js"></script>
+</body></html>
