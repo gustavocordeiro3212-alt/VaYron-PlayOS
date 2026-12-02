@@ -270,12 +270,28 @@ function updateDesktopStatus() {
     $("desktop-start").disabled = !s.installed || s.running;
     $("desktop-open").disabled = !s.running;
     $("desktop-stop").disabled = !s.running;
+    $("linux-auto-setup").disabled = s.installing || s.running;
+    if (s.running) $("linux-auto-setup").textContent = "Linux pronto · conectar pelo Redmi";
+    else if (s.installing) $("linux-auto-setup").textContent = "Configurando Linux automaticamente…";
+    else $("linux-auto-setup").textContent = "Preparar Linux automaticamente";
     if (s.password && !$("desktop-password").textContent) {
       $("desktop-password").hidden = false;
       $("desktop-password").textContent = "Senha VNC: " + s.password;
     }
   } catch (_) {}
 }
+$("linux-auto-setup").addEventListener("click", () => {
+  if (!nativeAvailable()) return notify("Disponível no APK instalado no A51.");
+  try {
+    const result = JSON.parse(PlayOS.setupLinuxDesktop());
+    $("desktop-detail").textContent = result.detail || result.message || "Preparando Debian, desktop e conexão automaticamente…";
+    $("linux-auto-setup").disabled = true;
+    notify("O PlayOS vai baixar e configurar o Linux sozinho. Deixe o A51 ligado e conectado ao Wi-Fi.");
+    updateDesktopStatus();
+  } catch (_) {
+    notify("Não foi possível iniciar a preparação automática do Linux.");
+  }
+});
 $("desktop-install").addEventListener("click", () => {
   if (!nativeAvailable()) return;
   try {
