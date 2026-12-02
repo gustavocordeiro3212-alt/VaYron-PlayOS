@@ -24,3 +24,31 @@ footer{display:flex;justify-content:space-between;gap:10px;margin-top:23px;paddi
 
 /* Simplified PlayOS home */
 .compact-hero{padding:30px 0 18px}.compact-hero h1{font-size:clamp(34px,7vw,54px);letter-spacing:-2px;margin:10px 0}.connect-home{max-width:680px;margin:0 auto 18px;padding:clamp(18px,4vw,28px);background:linear-gradient(145deg,rgba(35,27,42,.9),rgba(17,19,28,.9));border-color:#ffffff18}.brand-lockup{display:flex;align-items:center;gap:14px;margin-bottom:18px}.logo-large{width:52px;height:52px;border-radius:16px;font-size:30px}.brand-lockup h2{margin:0;font-size:20px;letter-spacing:-.7px}.brand-lockup h2 span{color:#ff748b}.brand-lockup p{margin:4px 0 0;font-size:11px}.connect-home .connect-form{margin-top:0}.connect-home .connect-form label{font-size:11px}.connect-home .connect-form input{padding:14px;font-size:14px}.connect-home .connect-form button{padding:15px;font-size:12px}.quick-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}.quick-row .secondary-btn{font-size:11px}.advanced{max-width:680px;margin:0 auto 20px;border:1px solid var(--line);border-radius:15px;background:#ffffff05;overflow:hidden}.advanced summary{cursor:pointer;padding:16px 18px;color:#d8d9e2;font-size:12px;font-weight:700;list-style:none}.advanced summary::-webkit-details-marker{display:none}.advanced summary:after{content:"＋";float:right;color:#ff7188}.advanced[open] summary:after{content:"−"}.advanced>section,.advanced>.section-heading,.advanced>footer{margin-left:12px;margin-right:12px}.advanced .hero{padding:20px 12px}.advanced .section-heading{margin-top:22px}.advanced footer{margin-bottom:10px}.advanced .panel{background:#11131be0}@media(max-width:390px){.compact-hero{padding-top:25px}.connect-home .connect-form{grid-template-columns:1fr}.connect-home .connect-form button{grid-column:auto}.quick-row{align-items:stretch}.quick-row .secondary-btn{flex:1}.brand-lockup h2{font-size:18px}}
+
+/* Dual visual identity: living-room console vs Linux workstation */
+body.mode-console{background:radial-gradient(ellipse at 50% -8%,#3b1020 0,transparent 48%),linear-gradient(160deg,#090a10,#08090d 68%,#170912)}
+body.mode-console .advanced{border-radius:24px;background:linear-gradient(150deg,#17111b,#0b0c13);border-color:#ff496333}
+body.mode-console .advanced summary{background:linear-gradient(90deg,#ff304f18,transparent);padding:19px 20px}
+body.mode-console .advanced .hero h1{font-size:clamp(42px,8vw,76px);letter-spacing:-3px}
+body.mode-console .advanced .panel{border-radius:22px;background:linear-gradient(145deg,#1b1721ed,#10121bed);box-shadow:0 18px 45px #0006}
+body.mode-console .app-item{min-height:76px;border-radius:16px;background:linear-gradient(145deg,#24202b,#11121a);border-color:#ffffff12}
+body.mode-console .app-icon{width:42px;height:42px;border-radius:13px;font-size:17px}
+body.mode-console .mode-switch{padding:6px;border-radius:16px;background:#08090dd9}
+body.mode-console .mode{padding:12px 22px;font-size:12px}
+body.mode-pc{background:radial-gradient(ellipse at 0 0,#14243a 0,transparent 42%),linear-gradient(145deg,#090d14,#0b1019 60%,#0a0c12)}
+body.mode-pc .advanced{max-width:1050px;border-radius:12px;background:#111722ef;border-color:#344256}
+body.mode-pc .advanced summary{background:#182333;padding:14px 18px;border-bottom:1px solid #344256}
+body.mode-pc .advanced .hero{padding:24px 18px 18px}
+body.mode-pc .advanced .hero h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.8px}
+body.mode-pc .advanced .hero h1 span{background:linear-gradient(90deg,#78aaff,#b6d5ff);-webkit-background-clip:text;background-clip:text}
+body.mode-pc .advanced .panel{border-radius:10px;background:#151e2a;border-color:#344256;box-shadow:none}
+body.mode-pc .advanced .app-item{border-radius:8px;background:#1b2735;border-color:#344256}
+body.mode-pc .advanced .app-icon{border-radius:8px;background:linear-gradient(145deg,#356aa8,#203d63)}
+body.mode-pc .mode-switch{border-radius:8px;background:#111a26;border-color:#344256}
+body.mode-pc .mode{border-radius:6px}
+body.mode-pc .mode.active{background:linear-gradient(100deg,#2864a5,#438bd2);box-shadow:none}
+body.mode-pc .primary-btn{background:linear-gradient(100deg,#2864a5,#438bd2);box-shadow:none}
+body.mode-pc .pill{color:#a9d0ff;border-color:#4775a34a;background:#326da51c}
+body.mode-pc .eyebrow{color:#8dbfff}
+body.mode-pc .connect-form input{border-radius:7px}
+body.mode-pc .linux-panel{border-color:#42658b}
