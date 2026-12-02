@@ -5,10 +5,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -22,6 +24,7 @@ import java.net.URL
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private val captureRequestCode = 7312
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -45,6 +48,26 @@ class MainActivity : Activity() {
         }
     }
 
+    fun requestScreenCapture() {
+        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequestCode) {
+            if (resultCode == RESULT_OK && data != null) {
+                val intent = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+                }
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                webView.post { webView.evaluateJavascript("captureStarted()", null) }
+            } else webView.post { webView.evaluateJavascript("captureDenied()", null) }
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun immersive() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -62,7 +85,8 @@ class PlayOsBridge(private val activity: Activity) {
         val prefs = activity.getSharedPreferences("playos", Context.MODE_PRIVATE)
         return JSONObject().put("ip", wifiIp()).put("port", RemoteControlService.PORT)
             .put("pin", prefs.getString("host_pin", "—"))
-            .put("accessibility", PlayOsAccessibilityService.active != null).toString()
+            .put("accessibility", PlayOsAccessibilityService.active != null)
+            .put("capturing", ScreenCaptureService.capturing).toString()
     }
 
     @JavascriptInterface
@@ -76,6 +100,43 @@ class PlayOsBridge(private val activity: Activity) {
     fun stopHost(): String {
         activity.stopService(Intent(activity, RemoteControlService::class.java))
         return JSONObject().put("ok", true).toString()
+    }
+
+    @JavascriptInterface
+    fun requestScreenCapture(): String {
+        activity.runOnUiThread { (activity as? MainActivity)?.requestScreenCapture() }
+        return JSONObject().put("ok", true).put("message", "Aguardando autorização do Android").toString()
+    }
+
+    @JavascriptInterface
+    fun stopScreenCapture(): String {
+        val intent = Intent(activity, ScreenCaptureService::class.java).apply { action = ScreenCaptureService.ACTION_STOP }
+        if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(intent) else activity.startService(intent)
+        return JSONObject().put("ok", true).toString()
+    }
+
+    @JavascriptInterface
+    fun screenCaptureStatus(): String {
+        return JSONObject().put("capturing", ScreenCaptureService.capturing)
+            .put("width", ScreenCaptureService.frameWidth).put("height", ScreenCaptureService.frameHeight).toString()
+    }
+
+    @JavascriptInterface
+    fun fetchRemoteFrameBase64(): String {
+        return try {
+            val prefs = activity.getSharedPreferences("playos_remote", Context.MODE_PRIVATE)
+            val host = prefs.getString("ip", null) ?: return ""
+            val token = prefs.getString("token", null) ?: return ""
+            val connection = URL("http://" + host + ":" + RemoteControlService.PORT + "/frame").openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 1200
+            connection.readTimeout = 1800
+            connection.setRequestProperty("Authorization", "Bearer " + token)
+            if (connection.responseCode != 200) { connection.disconnect(); return "" }
+            val bytes = connection.inputStream.use { it.readBytes() }
+            connection.disconnect()
+            Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: Exception) { "" }
     }
 
     @JavascriptInterface
@@ -106,7 +167,7 @@ class PlayOsBridge(private val activity: Activity) {
     fun pair(ip: String, pin: String): String {
         return try {
             val host = cleanHost(ip)
-            val response = post("http://$host:${RemoteControlService.PORT}/pair", JSONObject().put("pin", pin).toString(), null)
+            val response = post("http://" + host + ":" + RemoteControlService.PORT + "/pair", JSONObject().put("pin", pin).toString(), null)
             val json = JSONObject(response)
             if (json.optBoolean("ok")) {
                 activity.getSharedPreferences("playos_remote", Context.MODE_PRIVATE).edit()
@@ -123,7 +184,7 @@ class PlayOsBridge(private val activity: Activity) {
             val host = prefs.getString("ip", null) ?: return "{\"ok\":false,\"error\":\"Pareie com o A51 primeiro\"}"
             val token = prefs.getString("token", null) ?: return "{\"ok\":false,\"error\":\"Sem token\"}"
             val body = JSONObject().put("action", action).put("x", x).put("y", y).put("x2", x2).put("y2", y2).toString()
-            post("http://$host:${RemoteControlService.PORT}/action", body, token)
+            post("http://" + host + ":" + RemoteControlService.PORT + "/action", body, token)
         } catch (e: Exception) { JSONObject().put("ok", false).put("error", e.message ?: "Erro").toString() }
     }
 
@@ -131,7 +192,7 @@ class PlayOsBridge(private val activity: Activity) {
         val c = URL(address).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.connectTimeout = 3000; c.readTimeout = 3000; c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
-        if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token)
         c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
         val result = stream.bufferedReader().use { it.readText() }
