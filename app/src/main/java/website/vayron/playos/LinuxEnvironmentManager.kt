@@ -118,7 +118,7 @@ class LinuxEnvironmentManager(context: Context) {
             val loader = File(nativeDir, "libproot-loader.so")
             if (!proot.canExecute()) throw IllegalStateException("Runtime PRoot não encontrado no APK.")
             val command = mutableListOf(
-                proot.absolutePath, "--kill-on-exit", "-0", "-r", root.absolutePath,
+                proot.absolutePath, "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys", "-w", "/root",
                 "/usr/bin/env", "-i", "HOME=/root", "USER=root", "TERM=xterm-256color",
                 "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -228,8 +228,7 @@ class LinuxEnvironmentManager(context: Context) {
                     val name = entry.name.removePrefix("./")
                     if (name.isBlank()) continue
                     val out = File(destination, name)
-                    val canonical = out.canonicalFile
-                    if (canonical != destination.canonicalFile && !canonical.path.startsWith(destination.canonicalPath + File.separator)) {
+                    if (name.startsWith("/") || name.split('/').any { it == ".." }) {
                         throw IllegalStateException("A imagem contém um caminho de arquivo inválido.")
                     }
                     var parent = out.parentFile
