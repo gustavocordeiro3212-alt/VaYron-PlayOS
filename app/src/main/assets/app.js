@@ -170,10 +170,14 @@ document.querySelectorAll(".mode").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item === button));
     const pc = button.dataset.mode === "pc";
-    $("section-title").textContent = pc ? "Modo PC · experimental" : "Sua biblioteca";
+    document.body.classList.toggle("mode-pc", pc);
+    document.body.classList.toggle("mode-console", !pc);
+    $("section-title").textContent = pc ? "Área de trabalho Linux" : "Sua biblioteca";
     if (pc) document.querySelector(".linux-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+    else document.querySelector(".app-list").scrollIntoView({ behavior: "smooth", block: "center" });
   });
 });
+document.body.classList.add("mode-console");
 refreshDeviceInfo();
 loadApps();
 
