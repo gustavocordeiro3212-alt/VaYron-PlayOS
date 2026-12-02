@@ -176,3 +176,86 @@ document.querySelectorAll(".mode").forEach((button) => {
 });
 refreshDeviceInfo();
 loadApps();
+
+let linuxStatusTimer = null;
+let linuxOutputTimer = null;
+let previousLinuxOutput = "";
+function updateLinuxStatus() {
+  if (!nativeAvailable()) return;
+  try {
+    const s = JSON.parse(PlayOS.linuxStatus());
+    $("linux-state").textContent = ({
+      not_installed: "Debian não instalado", preparing: "Preparando instalação",
+      discovering: "Localizando imagem Debian", downloading_checksum: "Verificando metadados",
+      downloading: "Baixando Debian", verifying: "Validando integridade",
+      extracting: "Extraindo sistema", installed: "Debian instalado",
+      error: "Falha na instalação"
+    })[s.state] || s.state;
+    $("linux-detail").textContent = s.detail || "";
+    $("linux-dot").className = "linux-dot" + (s.installed ? " ready" : (["preparing","discovering","downloading_checksum","downloading","verifying","extracting"].includes(s.state) ? " busy" : ""));
+    const percent = s.total > 0 ? Math.min(100, Math.round(s.downloaded * 100 / s.total)) : (s.state === "extracting" ? 100 : 0);
+    $("linux-progress-bar").style.width = percent + "%";
+    $("linux-install").disabled = !!s.installed || ["preparing","discovering","downloading_checksum","downloading","verifying","extracting"].includes(s.state);
+    $("linux-start").disabled = !s.installed || !!s.running;
+    $("linux-stop").disabled = !s.running;
+    $("linux-command").disabled = !s.running;
+    $("linux-send").disabled = !s.running;
+    if (s.installed && !s.running) $("linux-start").disabled = false;
+  } catch (_) {}
+}
+function refreshLinuxOutput() {
+  if (!nativeAvailable()) return;
+  try {
+    const value = PlayOS.linuxOutput();
+    if (value !== previousLinuxOutput) {
+      previousLinuxOutput = value;
+      $("linux-output").textContent = value || "Terminal iniciado. Digite um comando.";
+      $("linux-output").scrollTop = $("linux-output").scrollHeight;
+    }
+  } catch (_) {}
+}
+$("linux-install").addEventListener("click", () => {
+  if (!nativeAvailable()) return notify("Disponível no APK instalado.");
+  try {
+    const s = JSON.parse(PlayOS.installLinux());
+    $("linux-detail").textContent = s.detail || "Preparando…";
+    notify("Instalação do Debian iniciada. Não feche o PlayOS.");
+    updateLinuxStatus();
+  } catch (_) { notify("Não foi possível iniciar a instalação."); }
+});
+$("linux-start").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  try {
+    const result = JSON.parse(PlayOS.startLinuxShell());
+    if (!result.ok) return notify(result.error || "Falha ao abrir o terminal.");
+    previousLinuxOutput = "";
+    $("linux-output").textContent = "Abrindo shell Debian…";
+    notify("Terminal Debian iniciado.");
+    updateLinuxStatus();
+  } catch (_) { notify("Erro ao iniciar o terminal."); }
+});
+function sendLinuxCommand() {
+  const field = $("linux-command");
+  const command = field.value.trim();
+  if (!command || !nativeAvailable()) return;
+  try {
+    const result = JSON.parse(PlayOS.sendLinuxCommand(command));
+    if (!result.ok) notify(result.error || "Comando não enviado.");
+    else field.value = "";
+  } catch (_) { notify("Falha ao enviar comando."); }
+}
+$("linux-send").addEventListener("click", sendLinuxCommand);
+$("linux-command").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") sendLinuxCommand();
+});
+$("linux-stop").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  PlayOS.stopLinuxShell();
+  updateLinuxStatus();
+  notify("Terminal fechado.");
+});
+if (nativeAvailable()) {
+  updateLinuxStatus();
+  linuxStatusTimer = setInterval(updateLinuxStatus, 1000);
+  linuxOutputTimer = setInterval(refreshLinuxOutput, 500);
+}
