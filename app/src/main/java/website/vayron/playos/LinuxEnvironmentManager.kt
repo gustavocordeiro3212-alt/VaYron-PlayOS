@@ -36,6 +36,7 @@ class LinuxEnvironmentManager(context: Context) {
     @Volatile private var desktopDetail = "Desktop gráfico ainda não instalado"
     @Volatile private var desktopProxy: Process? = null
     @Volatile private var desktopPassword: String? = null
+    @Volatile private var setupRunning = false
 
     fun status(): String {
         val installed = File(root, "bin/bash").exists() || File(root, "usr/bin/bash").exists()
@@ -70,8 +71,9 @@ class LinuxEnvironmentManager(context: Context) {
                 state = "discovering"
                 detail = "Localizando a imagem Debian ARM64"
                 val index = readText(indexUrl)
-                val builds = Regex("href=[\\\"'](\\d{8}_\\d{2}:\\d{2})/[\\\"']")
-                    .findAll(index).map { it.groupValues[1] }.toList().sorted()
+                // Directory listings can vary in HTML formatting; extract build IDs anywhere in the listing.
+                val builds = Regex("(\\d{8}_\\d{2}:\\d{2})")
+                    .findAll(index).map { it.groupValues[1] }.distinct().toList().sorted()
                 val build = builds.lastOrNull() ?: throw IllegalStateException("Não encontrei uma versão Debian ARM64 no servidor.")
                 val base = indexUrl + build + "/"
                 state = "downloading_checksum"
@@ -181,9 +183,40 @@ class LinuxEnvironmentManager(context: Context) {
     fun desktopStatus(): String {
         val installed = File(root, "usr/bin/startxfce4").exists() &&
             File(root, "usr/bin/vncserver").exists() && File(root, "usr/bin/websockify").exists()
-        return JSONObject().put("installed", installed).put("installing", desktopInstallBusy)
-            .put("running", desktopProxy?.isAlive == true).put("detail", desktopDetail)
+        return JSONObject().put("installed", installed).put("installing", desktopInstallBusy || setupRunning)
+            .put("running", desktopProxy?.isAlive == true).put("detail", if (setupRunning) detail else desktopDetail)
             .put("password", desktopPassword ?: "").toString()
+    }
+
+    /** One-tap setup: download Debian, install the graphical desktop and start remote access. */
+    fun setupLinuxDesktop(): String {
+        if (setupRunning) return desktopStatus()
+        if (desktopProxy?.isAlive == true) return desktopStatus()
+        setupRunning = true
+        detail = "Preparando Linux automaticamente"
+        executor.execute {
+            try {
+                install()
+                while (installing.get()) Thread.sleep(500)
+                if (state != "installed") throw IllegalStateException(detail)
+                detail = "Instalando desktop gráfico e conexão remota"
+                installDesktop()
+                while (desktopInstallBusy) Thread.sleep(1000)
+                if (!JSONObject(desktopStatus()).optBoolean("installed")) {
+                    throw IllegalStateException(desktopDetail)
+                }
+                detail = "Iniciando área de trabalho Linux"
+                val started = JSONObject(startDesktop())
+                if (!started.optBoolean("ok")) throw IllegalStateException(started.optString("error", "Falha ao iniciar desktop"))
+                detail = "Linux pronto para conectar"
+            } catch (e: Exception) {
+                detail = e.message ?: "Falha na preparação automática do Linux"
+                desktopDetail = detail
+            } finally {
+                setupRunning = false
+            }
+        }
+        return JSONObject().put("ok", true).put("message", "Preparação automática iniciada").toString()
     }
 
     fun installDesktop(): String {
