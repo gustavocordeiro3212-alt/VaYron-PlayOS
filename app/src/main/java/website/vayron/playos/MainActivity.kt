@@ -146,6 +146,9 @@ class PlayOsBridge(private val activity: Activity) {
     fun installDesktop(): String = linux.installDesktop()
 
     @JavascriptInterface
+    fun setupLinuxDesktop(): String = linux.setupLinuxDesktop()
+
+    @JavascriptInterface
     fun startDesktop(): String = linux.startDesktop()
 
     @JavascriptInterface
