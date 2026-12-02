@@ -1,0 +1,270 @@
+package website.vayron.playos
+
+import android.content.Context
+import android.os.StatFs
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.tukaani.xz.XZInputStream
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Debian ARM64 userland managed entirely by PlayOS.
+ * No root, Termux, or shell app is required on the Android host.
+ */
+class LinuxEnvironmentManager(context: Context) {
+    private val app = context.applicationContext
+    private val root = File(app.filesDir, "linux/debian")
+    private val work = File(app.filesDir, "linux/download")
+    private val executor = Executors.newSingleThreadExecutor()
+    private val installing = AtomicBoolean(false)
+    @Volatile private var state = "not_installed"
+    @Volatile private var detail = "Debian ainda não instalado"
+    @Volatile private var downloaded = 0L
+    @Volatile private var total = 0L
+    @Volatile private var shell: Process? = null
+    private val output = StringBuilder()
+    private val outputLock = Any()
+
+    fun status(): String {
+        val installed = File(root, "bin/bash").exists() || File(root, "usr/bin/bash").exists()
+        if (installed && state == "not_installed") state = "installed"
+        return JSONObject()
+            .put("state", if (installed && state == "not_installed") "installed" else state)
+            .put("detail", detail)
+            .put("downloaded", downloaded)
+            .put("total", total)
+            .put("installed", installed)
+            .put("running", shell?.isAlive == true)
+            .toString()
+    }
+
+    fun install(): String {
+        if (File(root, "bin/bash").exists() || File(root, "usr/bin/bash").exists()) {
+            state = "installed"
+            detail = "Debian ARM64 já está instalado"
+            return status()
+        }
+        if (!installing.compareAndSet(false, true)) return status()
+        state = "preparing"
+        detail = "Verificando espaço disponível"
+        executor.execute {
+            try {
+                work.mkdirs()
+                val available = StatFs(app.filesDir.absolutePath).availableBytes
+                if (available < 1_200_000_000L) {
+                    throw IllegalStateException("É necessário ter pelo menos 1,2 GB livres para instalar o Debian base.")
+                }
+                val indexUrl = "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/"
+                state = "discovering"
+                detail = "Localizando a imagem Debian ARM64"
+                val index = readText(indexUrl)
+                val builds = Regex("href=[\\\"'](\\d{8}_\\d{2}:\\d{2})/[\\\"']")
+                    .findAll(index).map { it.groupValues[1] }.toList().sorted()
+                val build = builds.lastOrNull() ?: throw IllegalStateException("Não encontrei uma versão Debian ARM64 no servidor.")
+                val base = indexUrl + build + "/"
+                state = "downloading_checksum"
+                detail = "Obtendo checksum da imagem " + build
+                val sums = readText(base + "SHA256SUMS")
+                val expected = Regex("^([a-fA-F0-9]{64})\\s+\\*?rootfs\\.tar\\.xz$", RegexOption.MULTILINE)
+                    .find(sums)?.groupValues?.get(1)?.lowercase()
+                    ?: throw IllegalStateException("O servidor não forneceu checksum para rootfs.tar.xz.")
+                val archive = File(work, "debian-rootfs.tar.xz")
+                state = "downloading"
+                detail = "Baixando Debian ARM64 (aprox. 90 MB)"
+                download(base + "rootfs.tar.xz", archive)
+                state = "verifying"
+                detail = "Conferindo SHA-256 do arquivo"
+                val actual = sha256(archive)
+                if (actual != expected) throw IllegalStateException("Checksum inválido. O arquivo baixado foi descartado.")
+                state = "extracting"
+                detail = "Extraindo o sistema Debian"
+                val staging = File(app.filesDir, "linux/debian.new")
+                deleteTree(staging)
+                staging.mkdirs()
+                extractRootfs(archive, staging)
+                val marker = File(staging, "etc/os-release")
+                if (!marker.exists()) throw IllegalStateException("A imagem não contém /etc/os-release.")
+                deleteTree(root)
+                root.parentFile?.mkdirs()
+                if (!staging.renameTo(root)) throw IllegalStateException("Não consegui finalizar a instalação do Debian.")
+                archive.delete()
+                state = "installed"
+                detail = "Debian Trixie ARM64 instalado"
+            } catch (e: Exception) {
+                state = "error"
+                detail = e.message ?: "Falha ao instalar Debian"
+            } finally {
+                installing.set(false)
+            }
+        }
+        return status()
+    }
+
+    fun startShell(): String {
+        if (!File(root, "bin/bash").exists() && !File(root, "usr/bin/bash").exists()) {
+            return JSONObject().put("ok", false).put("error", "Instale o Debian antes de abrir o terminal.").toString()
+        }
+        if (shell?.isAlive == true) return JSONObject().put("ok", true).put("message", "Terminal já está ativo").toString()
+        return try {
+            val nativeDir = app.applicationInfo.nativeLibraryDir
+            val proot = File(nativeDir, "libproot.so")
+            val loader = File(nativeDir, "libproot-loader.so")
+            if (!proot.canExecute()) throw IllegalStateException("Runtime PRoot não encontrado no APK.")
+            val command = mutableListOf(
+                proot.absolutePath, "--kill-on-exit", "-0", "-r", root.absolutePath,
+                "-b", "/dev", "-b", "/proc", "-b", "/sys", "-w", "/root",
+                "/usr/bin/env", "-i", "HOME=/root", "USER=root", "TERM=xterm-256color",
+                "LANG=C.UTF-8", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "/bin/bash", "--noprofile", "--norc", "-i"
+            )
+            val builder = ProcessBuilder(command).redirectErrorStream(true)
+            builder.environment()["PROOT_LOADER"] = loader.absolutePath
+            builder.environment()["PROOT_TMP_DIR"] = File(app.cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath
+            builder.environment()["TMPDIR"] = File(app.cacheDir, "proot-tmp").absolutePath
+            builder.environment()["LD_LIBRARY_PATH"] = nativeDir
+            synchronized(outputLock) { output.setLength(0) }
+            val process = builder.start()
+            shell = process
+            executor.execute {
+                try {
+                    BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            synchronized(outputLock) {
+                                output.append(line).append('\\n')
+                                if (output.length > 24000) output.delete(0, output.length - 18000)
+                            }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }
+            JSONObject().put("ok", true).put("message", "Terminal Debian iniciado").toString()
+        } catch (e: Exception) {
+            shell = null
+            JSONObject().put("ok", false).put("error", e.message ?: "Não foi possível iniciar o PRoot").toString()
+        }
+    }
+
+    fun command(value: String): String {
+        val process = shell
+        if (process?.isAlive != true) return JSONObject().put("ok", false).put("error", "O terminal Debian não está aberto.").toString()
+        if (value.length > 2000 || value.contains('\\u0000')) return JSONObject().put("ok", false).put("error", "Comando inválido.").toString()
+        return try {
+            process.outputStream.write((value + "\\n").toByteArray(Charsets.UTF_8))
+            process.outputStream.flush()
+            JSONObject().put("ok", true).toString()
+        } catch (e: Exception) {
+            JSONObject().put("ok", false).put("error", e.message ?: "Falha ao enviar comando").toString()
+        }
+    }
+
+    fun readOutput(): String = synchronized(outputLock) { output.toString() }
+
+    fun stopShell(): String {
+        try { shell?.destroy() } catch (_: Exception) { }
+        shell = null
+        return JSONObject().put("ok", true).toString()
+    }
+
+    private fun readText(address: String): String {
+        val c = URL(address).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "VaYron-PlayOS/0.4")
+        return try {
+            if (c.responseCode !in 200..299) throw IllegalStateException("Servidor Debian respondeu HTTP " + c.responseCode)
+            c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    private fun download(address: String, target: File) {
+        val c = URL(address).openConnection() as HttpURLConnection
+        c.connectTimeout = 20000
+        c.readTimeout = 60000
+        c.setRequestProperty("User-Agent", "VaYron-PlayOS/0.4")
+        try {
+            if (c.responseCode !in 200..299) throw IllegalStateException("Falha no download: HTTP " + c.responseCode)
+            total = c.contentLengthLong.coerceAtLeast(0)
+            downloaded = 0
+            c.inputStream.use { input ->
+                target.outputStream().buffered().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        out.write(buffer, 0, count)
+                        downloaded += count
+                    }
+                }
+            }
+        } finally { c.disconnect() }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun extractRootfs(archive: File, destination: File) {
+        XZInputStream(archive.inputStream().buffered()).use { xz ->
+            TarArchiveInputStream(xz).use { tar ->
+                while (true) {
+                    val entry = tar.nextTarEntry ?: break
+                    val name = entry.name.removePrefix("./")
+                    if (name.isBlank()) continue
+                    val out = File(destination, name)
+                    val canonical = out.canonicalFile
+                    if (canonical != destination.canonicalFile && !canonical.path.startsWith(destination.canonicalPath + File.separator)) {
+                        throw IllegalStateException("A imagem contém um caminho de arquivo inválido.")
+                    }
+                    var parent = out.parentFile
+                    while (parent != null && parent != destination.parentFile && parent != destination) {
+                        if (parent.exists() && parent.isSymbolicLink()) throw IllegalStateException("Caminho inseguro na imagem Debian.")
+                        parent = parent.parentFile
+                    }
+                    when {
+                        entry.isDirectory -> out.mkdirs()
+                        entry.isSymbolicLink -> {
+                            out.parentFile?.mkdirs()
+                            if (out.exists() || out.isSymbolicLink()) out.delete()
+                            android.system.Os.symlink(entry.linkName, out.absolutePath)
+                        }
+                        entry.isLink -> throw IllegalStateException("A imagem contém hard link não suportado.")
+                        entry.isFile -> {
+                            out.parentFile?.mkdirs()
+                            out.outputStream().buffered().use { output -> tar.copyTo(output) }
+                            out.setExecutable(entry.mode and 0b001001001 != 0, false)
+                            out.setReadable(entry.mode and 0b100100100 != 0, false)
+                            out.setWritable(entry.mode and 0b010010010 != 0, false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun File.isSymbolicLink(): Boolean = try {
+        android.system.Os.lstat(absolutePath).st_mode and android.system.OsConstants.S_IFMT == android.system.OsConstants.S_IFLNK
+    } catch (_: Exception) { false }
+
+    private fun deleteTree(file: File) {
+        if (!file.exists() && !file.isSymbolicLink()) return
+        if (file.isDirectory && !file.isSymbolicLink()) file.listFiles()?.forEach { deleteTree(it) }
+        file.delete()
+    }
+}
