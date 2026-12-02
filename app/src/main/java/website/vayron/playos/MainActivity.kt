@@ -79,7 +79,8 @@ class MainActivity : Activity() {
     override fun onDestroy() { if (::webView.isInitialized) { webView.stopLoading(); webView.destroy() }; super.onDestroy() }
 }
 
-class PlayOsBridge(private val activity: Activity) {\n    private val linux = LinuxEnvironmentManager(activity)
+class PlayOsBridge(private val activity: Activity) {
+    private val linux = LinuxEnvironmentManager(activity)
     @JavascriptInterface
     fun deviceInfo(): String {
         val prefs = activity.getSharedPreferences("playos", Context.MODE_PRIVATE)
@@ -138,6 +139,24 @@ class PlayOsBridge(private val activity: Activity) {\n    private val linux = Li
             Base64.encodeToString(bytes, Base64.NO_WRAP)
         } catch (_: Exception) { "" }
     }
+
+    @JavascriptInterface
+    fun linuxStatus(): String = linux.status()
+
+    @JavascriptInterface
+    fun installLinux(): String = linux.install()
+
+    @JavascriptInterface
+    fun startLinuxShell(): String = linux.startShell()
+
+    @JavascriptInterface
+    fun sendLinuxCommand(command: String): String = linux.command(command)
+
+    @JavascriptInterface
+    fun linuxOutput(): String = linux.readOutput()
+
+    @JavascriptInterface
+    fun stopLinuxShell(): String = linux.stopShell()
 
     @JavascriptInterface
     fun installedApps(): String {
