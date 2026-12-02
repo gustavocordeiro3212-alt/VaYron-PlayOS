@@ -11,6 +11,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -22,7 +23,7 @@ class LinuxEnvironmentManager(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, "linux/debian")
     private val work = File(app.filesDir, "linux/download")
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newCachedThreadPool()
     private val installing = AtomicBoolean(false)
     @Volatile private var state = "not_installed"
     @Volatile private var detail = "Debian ainda não instalado"
@@ -31,6 +32,10 @@ class LinuxEnvironmentManager(context: Context) {
     @Volatile private var shell: Process? = null
     private val output = StringBuilder()
     private val outputLock = Any()
+    @Volatile private var desktopInstallBusy = false
+    @Volatile private var desktopDetail = "Desktop gráfico ainda não instalado"
+    @Volatile private var desktopProxy: Process? = null
+    @Volatile private var desktopPassword: String? = null
 
     fun status(): String {
         val installed = File(root, "bin/bash").exists() || File(root, "usr/bin/bash").exists()
@@ -171,6 +176,115 @@ class LinuxEnvironmentManager(context: Context) {
         try { shell?.destroy() } catch (_: Exception) { }
         shell = null
         return JSONObject().put("ok", true).toString()
+    }
+
+    fun desktopStatus(): String {
+        val installed = File(root, "usr/bin/startxfce4").exists() &&
+            File(root, "usr/bin/vncserver").exists() && File(root, "usr/bin/websockify").exists()
+        return JSONObject().put("installed", installed).put("installing", desktopInstallBusy)
+            .put("running", desktopProxy?.isAlive == true).put("detail", desktopDetail)
+            .put("password", desktopPassword ?: "").toString()
+    }
+
+    fun installDesktop(): String {
+        if (desktopInstallBusy) return desktopStatus()
+        val current = desktopStatus()
+        if (JSONObject(current).optBoolean("installed")) {
+            desktopDetail = "XFCE, VNC e noVNC já estão instalados"
+            return desktopStatus()
+        }
+        desktopInstallBusy = true
+        desktopDetail = "Verificando espaço para o desktop XFCE"
+        executor.execute {
+            try {
+                val available = StatFs(app.filesDir.absolutePath).availableBytes
+                if (available < 2_000_000_000L) {
+                    throw IllegalStateException("O desktop precisa de pelo menos 2 GB livres além do Debian.")
+                }
+                desktopDetail = "Atualizando pacotes do Debian"
+                val command = "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends xfce4 xfce4-terminal tigervnc-standalone-server novnc websockify dbus-x11 xfonts-base"
+                val process = rootProcess("/bin/sh", "-lc", command)
+                process.inputStream.bufferedReader().use { reader ->
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        desktopDetail = line.take(180)
+                    }
+                }
+                val code = process.waitFor()
+                if (code != 0) throw IllegalStateException("APT terminou com código $code. Confira a conexão e o espaço livre.")
+                if (!File(root, "usr/bin/startxfce4").exists() || !File(root, "usr/bin/websockify").exists()) {
+                    throw IllegalStateException("A instalação terminou, mas faltam componentes do desktop.")
+                }
+                desktopDetail = "XFCE, VNC e noVNC instalados"
+            } catch (e: Exception) {
+                desktopDetail = e.message ?: "Falha ao instalar o desktop"
+            } finally {
+                desktopInstallBusy = false
+            }
+        }
+        return desktopStatus()
+    }
+
+    fun startDesktop(): String {
+        val status = JSONObject(desktopStatus())
+        if (!status.optBoolean("installed")) {
+            return JSONObject().put("ok", false).put("error", "Instale o desktop XFCE primeiro.").toString()
+        }
+        if (desktopProxy?.isAlive == true) {
+            return JSONObject().put("ok", true).put("password", desktopPassword ?: "").toString()
+        }
+        return try {
+            val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+            val random = SecureRandom()
+            val password = (1..8).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+            val script = "mkdir -p /root/.vnc; printf '%s\\n%s\\n' '$password' '$password' | vncpasswd; chmod 600 /root/.vnc/passwd; printf '%s\\n' '#!/bin/sh' 'unset SESSION_MANAGER' 'unset DBUS_SESSION_BUS_ADDRESS' 'exec dbus-launch --exit-with-session startxfce4' > /root/.vnc/xstartup; chmod 700 /root/.vnc/xstartup; vncserver :1 -localhost no -geometry 1280x720 -depth 16; exec websockify --web=/usr/share/novnc 0.0.0.0:6080 127.0.0.1:5901"
+            val process = rootProcess("/bin/sh", "-lc", script)
+            desktopProxy = process
+            desktopPassword = password
+            desktopDetail = "Desktop iniciado · VNC protegido por senha"
+            executor.execute {
+                try {
+                    process.inputStream.bufferedReader().use { reader ->
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            desktopDetail = line.take(180)
+                        }
+                    }
+                } catch (_: Exception) { }
+            }
+            JSONObject().put("ok", true).put("password", password).put("message", "Desktop iniciado").toString()
+        } catch (e: Exception) {
+            desktopProxy = null
+            JSONObject().put("ok", false).put("error", e.message ?: "Não foi possível iniciar XFCE").toString()
+        }
+    }
+
+    fun stopDesktop(): String {
+        try { desktopProxy?.destroy() } catch (_: Exception) { }
+        desktopProxy = null
+        desktopPassword = null
+        try {
+            val process = rootProcess("/bin/sh", "-lc", "vncserver -kill :1 >/dev/null 2>&1 || true")
+            process.waitFor()
+        } catch (_: Exception) { }
+        desktopDetail = "Desktop encerrado"
+        return JSONObject().put("ok", true).toString()
+    }
+
+    private fun rootProcess(vararg command: String): Process {
+        val nativeDir = app.applicationInfo.nativeLibraryDir
+        val proot = File(nativeDir, "libproot.so")
+        val loader = File(nativeDir, "libproot-loader.so")
+        if (!proot.canExecute()) throw IllegalStateException("Runtime PRoot não encontrado no APK.")
+        val args = mutableListOf(proot.absolutePath, "-0", "-r", root.absolutePath,
+            "-b", "/dev", "-b", "/proc", "-b", "/sys", "-w", "/root")
+        args.addAll(command)
+        val builder = ProcessBuilder(args).redirectErrorStream(true)
+        builder.environment()["PROOT_LOADER"] = loader.absolutePath
+        builder.environment()["PROOT_TMP_DIR"] = File(app.cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath
+        builder.environment()["TMPDIR"] = File(app.cacheDir, "proot-tmp").absolutePath
+        builder.environment()["LD_LIBRARY_PATH"] = nativeDir
+        return builder.start()
     }
 
     private fun readText(address: String): String {
