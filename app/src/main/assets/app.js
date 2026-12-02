@@ -168,8 +168,9 @@ $("mirror-connect").addEventListener("click", () => {
 });
 document.querySelectorAll(".mode").forEach((button) => {
   button.addEventListener("click", () => {
-    document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item === button));
     const pc = button.dataset.mode === "pc";
+    document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item.dataset.mode === button.dataset.mode));
+    $("advanced").open = true;
     document.body.classList.toggle("mode-pc", pc);
     document.body.classList.toggle("mode-console", !pc);
     $("section-title").textContent = pc ? "Área de trabalho Linux" : "Sua biblioteca";
