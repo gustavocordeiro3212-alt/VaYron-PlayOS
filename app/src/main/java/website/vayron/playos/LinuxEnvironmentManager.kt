@@ -191,6 +191,7 @@ class LinuxEnvironmentManager(context: Context) {
         c.setRequestProperty("User-Agent", "VaYron-PlayOS/0.4")
         try {
             if (c.responseCode !in 200..299) throw IllegalStateException("Falha no download: HTTP " + c.responseCode)
+            if (c.contentLengthLong > 300_000_000L) throw IllegalStateException("A imagem excede o limite de download de 300 MB.")
             total = c.contentLengthLong.coerceAtLeast(0)
             downloaded = 0
             c.inputStream.use { input ->
@@ -199,8 +200,9 @@ class LinuxEnvironmentManager(context: Context) {
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
-                        out.write(buffer, 0, count)
                         downloaded += count
+                        if (downloaded > 300_000_000L) throw IllegalStateException("Download excedeu 300 MB; arquivo interrompido.")
+                        out.write(buffer, 0, count)
                     }
                 }
             }
@@ -223,6 +225,7 @@ class LinuxEnvironmentManager(context: Context) {
     private fun extractRootfs(archive: File, destination: File) {
         XZInputStream(archive.inputStream().buffered()).use { xz ->
             TarArchiveInputStream(xz).use { tar ->
+                var extractedBytes = 0L
                 while (true) {
                     val entry = tar.nextTarEntry ?: break
                     val name = entry.name.removePrefix("./")
@@ -254,6 +257,8 @@ class LinuxEnvironmentManager(context: Context) {
                             android.system.Os.link(target.absolutePath, out.absolutePath)
                         }
                         entry.isFile -> {
+                            extractedBytes += entry.size.coerceAtLeast(0)
+                            if (extractedBytes > 1_500_000_000L) throw IllegalStateException("O rootfs excedeu o limite de extração de 1,5 GB.")
                             out.parentFile?.mkdirs()
                             out.outputStream().buffered().use { output -> tar.copyTo(output) }
                             out.setExecutable((entry.mode and 0b001001001) != 0, false)
