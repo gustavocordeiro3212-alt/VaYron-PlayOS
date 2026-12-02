@@ -78,11 +78,27 @@ class RemoteControlService : Service() {
                 }
                 val lines = headers.toString("UTF-8").split("\r\n")
                 val request = lines.firstOrNull()?.split(" ") ?: return
+                val method = request.getOrNull(0) ?: return
                 val path = request.getOrNull(1) ?: return
-                val length = lines.firstOrNull { it.startsWith("Content-Length:", true) }
-                    ?.substringAfter(":")?.trim()?.toIntOrNull()?.coerceIn(0, 16000) ?: 0
                 val auth = lines.firstOrNull { it.startsWith("Authorization:", true) }
                     ?.substringAfter(":")?.trim()?.removePrefix("Bearer ")
+
+                if (method == "GET" && path == "/frame") {
+                    if (!authorized(auth)) {
+                        writeResponse(client, "403 Forbidden", "application/json", "{\"ok\":false,\"error\":\"Não autorizado\"}".toByteArray())
+                        return
+                    }
+                    val frame = ScreenCaptureService.latestFrame
+                    if (!ScreenCaptureService.capturing || frame == null) {
+                        writeResponse(client, "503 Service Unavailable", "application/json", "{\"ok\":false,\"error\":\"Espelhamento não iniciado no A51\"}".toByteArray())
+                    } else {
+                        writeResponse(client, "200 OK", "image/jpeg", frame)
+                    }
+                    return
+                }
+
+                val length = lines.firstOrNull { it.startsWith("Content-Length:", true) }
+                    ?.substringAfter(":")?.trim()?.toIntOrNull()?.coerceIn(0, 16000) ?: 0
                 val bytes = ByteArray(length)
                 var offset = 0
                 while (offset < length) {
@@ -98,16 +114,25 @@ class RemoteControlService : Service() {
                     else -> JSONObject().put("ok", false).put("error", "Endpoint não encontrado")
                 }
                 val ok = result.optBoolean("ok")
-                val payload = result.toString().toByteArray(Charsets.UTF_8)
-                val status = if (ok) "200 OK" else "403 Forbidden"
-                val output = client.getOutputStream()
-                output.write(("HTTP/1.1 $status\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${payload.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.UTF_8))
-                output.write(payload)
-                output.flush()
+                writeResponse(client, if (ok) "200 OK" else "403 Forbidden", "application/json; charset=utf-8", result.toString().toByteArray(Charsets.UTF_8))
             } catch (_: Exception) {
-                try { client.getOutputStream().write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()) } catch (_: Exception) { }
+                try { writeResponse(client, "400 Bad Request", "application/json", ByteArray(0)) } catch (_: Exception) { }
             }
         }
+    }
+
+    private fun writeResponse(socket: Socket, status: String, type: String, payload: ByteArray) {
+        val output = socket.getOutputStream()
+        val header = "HTTP/1.1 " + status + "\r\nContent-Type: " + type +
+            "\r\nContent-Length: " + payload.size + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+        output.write(header.toByteArray(Charsets.UTF_8))
+        output.write(payload)
+        output.flush()
+    }
+
+    private fun authorized(auth: String?): Boolean {
+        val expected = getSharedPreferences("playos", MODE_PRIVATE).getString("paired_token", null)
+        return expected != null && auth == expected
     }
 
     private fun pair(body: JSONObject): JSONObject {
@@ -119,8 +144,7 @@ class RemoteControlService : Service() {
     }
 
     private fun action(body: JSONObject, auth: String?): JSONObject {
-        val token = getSharedPreferences("playos", MODE_PRIVATE).getString("paired_token", null)
-        if (token == null || auth != token) return JSONObject().put("ok", false).put("error", "Aparelho não pareado")
+        if (!authorized(auth)) return JSONObject().put("ok", false).put("error", "Aparelho não pareado")
         val service = PlayOsAccessibilityService.active
             ?: return JSONObject().put("ok", false).put("error", "Ative a Acessibilidade do VaYron PlayOS no A51")
         val name = body.optString("action")
