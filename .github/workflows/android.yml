@@ -67,7 +67,7 @@ jobs:
           for name in ("libproot.so", "libproot-loader.so", "libtalloc.so"):
               path = os.path.join(root, name)
               data = open(path, "rb").read()
-              if data[:4] != b"\\x7fELF" or data[4] != 2 or data[5] != 1:
+              if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
                   raise SystemExit(f"{name}: not a 64-bit little-endian ELF")
               if struct.unpack_from("<H", data, 18)[0] != 183:
                   raise SystemExit(f"{name}: not AArch64")
