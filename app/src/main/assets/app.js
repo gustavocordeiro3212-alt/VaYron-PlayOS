@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const toast = $("toast");
 let toastTimer;
+let mirrorTimer = null;
 function notify(message) {
   toast.textContent = message;
   toast.classList.add("show");
@@ -117,6 +118,54 @@ pad.addEventListener("pointerup", (event) => {
 });
 pad.addEventListener("pointercancel", () => { startPoint = null; });
 
+function captureStarted() {
+  $("mirror-status").textContent = "Captura autorizada no A51. Aguardando o Redmi solicitar a imagem.";
+  refreshDeviceInfo();
+}
+function captureDenied() {
+  $("mirror-status").textContent = "O Android não autorizou a captura de tela.";
+}
+$("capture-start").addEventListener("click", () => {
+  if (!nativeAvailable()) return notify("Disponível no APK instalado.");
+  PlayOS.requestScreenCapture();
+  $("mirror-status").textContent = "Confirme o compartilhamento de tela na janela do Android.";
+});
+$("capture-stop").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  PlayOS.stopScreenCapture();
+  $("mirror-status").textContent = "Captura interrompida.";
+  $("remote-screen").hidden = true;
+  $("screen-placeholder").hidden = false;
+});
+function pollRemoteScreen() {
+  if (!nativeAvailable()) return;
+  try {
+    const frame = PlayOS.fetchRemoteFrameBase64();
+    if (frame) {
+      $("remote-screen").src = "data:image/jpeg;base64," + frame;
+      $("remote-screen").hidden = false;
+      $("screen-placeholder").hidden = true;
+      $("mirror-status").textContent = "Tela do A51 recebida pela rede local.";
+    } else {
+      $("mirror-status").textContent = "Conectado, mas ainda sem imagem. Inicie o compartilhamento no A51.";
+    }
+  } catch (_) {
+    $("mirror-status").textContent = "Não foi possível receber a tela. Confira o pareamento e a rede.";
+  }
+}
+$("mirror-connect").addEventListener("click", () => {
+  if (!nativeAvailable()) return notify("Disponível no APK instalado.");
+  if (mirrorTimer) {
+    clearInterval(mirrorTimer);
+    mirrorTimer = null;
+    $("mirror-connect").textContent = "Ver tela no Redmi";
+    $("mirror-status").textContent = "Visualização pausada.";
+    return;
+  }
+  pollRemoteScreen();
+  mirrorTimer = setInterval(pollRemoteScreen, 850);
+  $("mirror-connect").textContent = "Parar visualização";
+});
 document.querySelectorAll(".mode").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item === button));
