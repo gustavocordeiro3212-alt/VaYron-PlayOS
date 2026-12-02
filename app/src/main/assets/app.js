@@ -310,3 +310,24 @@ if (nativeAvailable()) {
   updateDesktopStatus();
   desktopStatusTimer = setInterval(updateDesktopStatus, 2000);
 }
+
+/* Quick connect controls for the simplified home */
+$("quick-connect").addEventListener("click", () => {
+  const ip = $("quick-ip").value.trim();
+  const pin = $("quick-pin").value.trim();
+  if (!ip || pin.length !== 6) return notify("Informe o endereço e o PIN de 6 dígitos.");
+  if (!nativeAvailable()) return notify("Instale e abra o APK do PlayOS para conectar.");
+  try {
+    const result = JSON.parse(PlayOS.pair(ip, pin));
+    $("quick-status").textContent = result.message || "Solicitação de conexão enviada.";
+    $("remote-ip").value = ip;
+    $("remote-pin").value = pin;
+    $("remote-status").textContent = result.message || "Solicitação de conexão enviada.";
+    notify(result.message || "Conexão solicitada.");
+  } catch (_) { notify("Não foi possível conectar. Confira o endereço e o PIN."); }
+});
+$("quick-host").addEventListener("click", () => {
+  $("advanced").open = true;
+  $("start-host").click();
+  $("quick-status").textContent = "O servidor local do A51 foi solicitado. Para acesso externo ainda é necessária uma VPN ou retransmissão segura.";
+});
