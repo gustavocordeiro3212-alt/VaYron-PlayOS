@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout VaYron PlayOS
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -25,6 +25,61 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      # Build the Android-native PRoot runtime from pinned, upstream sources.
+      # The resulting ELF files are packaged in lib/ so Android can execute
+      # them under modern app SELinux/W^X rules; downloading an executable to
+      # filesDir and trying to exec it would fail on Android 10+.
+      - name: Prepare pinned PRoot sources
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch standalone-2.1.4 https://github.com/AndronixApp/andronix.git /tmp/andronix
+          mkdir -p /tmp/proot-sources
+          base="https://github.com/AndronixApp/andronix/releases/download/standalone-2.1.4"
+          curl -fL "$base/proot-5.1.107.96.zip" -o /tmp/proot-sources/proot-5.1.107.96.zip
+          curl -fL "$base/talloc-2.5.0.tar.gz" -o /tmp/proot-sources/talloc-2.5.0.tar.gz
+          curl -fL "$base/libandroid-shmem-0.7.tar.gz" -o /tmp/proot-sources/libandroid-shmem-0.7.tar.gz
+          curl -fL "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip" -o /tmp/proot-sources/android-ndk-r27c-linux.zip
+          echo "59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc  /tmp/proot-sources/android-ndk-r27c-linux.zip" | sha256sum -c -
+
+      - name: Build Android PRoot runtime
+        run: |
+          set -euo pipefail
+          DL=/tmp/proot-sources /tmp/andronix/standalone/proot/build.sh /tmp/proot-out
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/licenses
+          cp /tmp/proot-out/libproot.so /tmp/proot-out/libproot-loader.so /tmp/proot-out/libtalloc.so app/src/main/jniLibs/arm64-v8a/
+          cp /tmp/proot-out/COPYING.proot app/src/main/assets/licenses/
+          cp /tmp/proot-out/LICENSE.talloc app/src/main/assets/licenses/
+          cp /tmp/proot-out/LICENSE.libandroid-shmem app/src/main/assets/licenses/
+          cp /tmp/andronix/standalone/proot/SHA256SUMS app/src/main/assets/licenses/PROOT-SHA256SUMS
+          cat > app/src/main/assets/licenses/PROOT-README.txt <<'EOF'
+          VaYron PlayOS bundled Linux runtime
+          PRoot 5.1.107.96 (Termux fork), GPL-2.0
+          talloc 2.5.0, LGPL-3.0-or-later
+          libandroid-shmem 0.7, BSD-3-Clause (statically linked into PRoot)
+          Sources and reproducible build instructions:
+          https://github.com/AndronixApp/andronix/tree/standalone-2.1.4/standalone
+          Exact source archives and build hashes are pinned by that source release.
+          EOF
+          python3 - <<'PY'
+          import os, struct, sys
+          root = "app/src/main/jniLibs/arm64-v8a"
+          for name in ("libproot.so", "libproot-loader.so", "libtalloc.so"):
+              path = os.path.join(root, name)
+              data = open(path, "rb").read()
+              if data[:4] != b"\\x7fELF" or data[4] != 2 or data[5] != 1:
+                  raise SystemExit(f"{name}: not a 64-bit little-endian ELF")
+              if struct.unpack_from("<H", data, 18)[0] != 183:
+                  raise SystemExit(f"{name}: not AArch64")
+              phoff = struct.unpack_from("<Q", data, 32)[0]
+              entsize, count = struct.unpack_from("<HH", data, 54)
+              aligns = [struct.unpack_from("<Q", data, phoff+i*entsize+48)[0]
+                        for i in range(count)
+                        if struct.unpack_from("<I", data, phoff+i*entsize)[0] == 1]
+              if not aligns or min(aligns) < 16384:
+                  raise SystemExit(f"{name}: PT_LOAD alignment below 16 KB: {aligns}")
+              print(f"{name}: AArch64, 16 KB aligned")
+          PY
 
       - name: Build debug APK
         run: gradle assembleDebug
