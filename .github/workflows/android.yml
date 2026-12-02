@@ -46,6 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           DL=/tmp/proot-sources /tmp/andronix/standalone/proot/build.sh /tmp/proot-out
+          sudo chmod -R a+rX /tmp/proot-out
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/licenses
           cp /tmp/proot-out/libproot.so /tmp/proot-out/libproot-loader.so /tmp/proot-out/libtalloc.so app/src/main/jniLibs/arm64-v8a/
           cp /tmp/proot-out/COPYING.proot app/src/main/assets/licenses/
