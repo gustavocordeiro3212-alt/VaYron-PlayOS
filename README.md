@@ -15,7 +15,7 @@ Central de jogos Android com interface inspirada em PlayStation 5, Steam Deck e 
 - Toque e deslize remotos via serviço de Acessibilidade.
 - Captura de tela com MediaProjection, sempre mediante confirmação do Android no A51.
 - Transmissão de frames JPEG autenticados para o Redmi pela rede local.
-- Workflow GitHub Actions para gerar APK debug.
+- Workflow GitHub Actions para gerar APK debug.\n- Runtime nativo PRoot ARM64 compilado a partir de fontes fixadas, com loader e talloc; empacotado em `jniLibs` para respeitar as restrições de execução do Android 10+ e alinhamento ELF de 16 KB.
 
 ## Configurar o controle remoto
 1. Instale o mesmo APK nos dois aparelhos e conecte-os à mesma rede Wi-Fi.
@@ -32,7 +32,7 @@ Central de jogos Android com interface inspirada em PlayStation 5, Steam Deck e 
 
 A captura não é escondida: o Android pede autorização e mantém uma notificação enquanto a tela está sendo compartilhada. A transmissão usa JPEG em resolução reduzida e é voltada à rede Wi-Fi local; não é streaming de baixa latência para jogos competitivos.
 
-## Segurança e limitações
+## Runtime Linux (fase 0.4.0)\n- O APK passa a incluir o runtime PRoot ARM64 e as licenças correspondentes.\n- O ambiente Debian ainda não é instalado nem iniciado nesta fase; o próximo passo é integrar download verificado do rootfs, extração segura e terminal persistente.\n- O runtime PRoot não fornece aceleração gráfica de PC por si só. O desktop XFCE/VNC será uma etapa posterior e dependerá do desempenho e da memória disponíveis no A51.\n\n## Segurança e limitações
 - O servidor usa HTTP na LAN e não criptografa o tráfego. Use apenas em uma rede Wi-Fi confiável e nunca encaminhe a porta 8765 para a internet.
 - O PIN e o token de sessão controlam o acesso, mas não substituem TLS/VPN em redes não confiáveis.
 - O controle por toque exige ativar manualmente o serviço de Acessibilidade.
