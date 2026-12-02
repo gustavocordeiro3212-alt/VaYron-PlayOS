@@ -260,7 +260,16 @@ class LinuxEnvironmentManager(context: Context) {
                             extractedBytes += entry.size.coerceAtLeast(0)
                             if (extractedBytes > 1_500_000_000L) throw IllegalStateException("O rootfs excedeu o limite de extração de 1,5 GB.")
                             out.parentFile?.mkdirs()
-                            out.outputStream().buffered().use { output -> tar.copyTo(output) }
+                            out.outputStream().buffered().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var remaining = entry.size
+                                while (remaining > 0) {
+                                    val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                    if (count < 0) throw IllegalStateException("Arquivo truncado dentro da imagem Debian.")
+                                    output.write(buffer, 0, count)
+                                    remaining -= count
+                                }
+                            }
                             out.setExecutable((entry.mode and 0b001001001) != 0, false)
                             out.setReadable((entry.mode and 0b100100100) != 0, false)
                             out.setWritable((entry.mode and 0b010010010) != 0, false)
