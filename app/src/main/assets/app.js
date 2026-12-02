@@ -171,7 +171,7 @@ document.querySelectorAll(".mode").forEach((button) => {
     document.querySelectorAll(".mode").forEach((item) => item.classList.toggle("active", item === button));
     const pc = button.dataset.mode === "pc";
     $("section-title").textContent = pc ? "Modo PC · experimental" : "Sua biblioteca";
-    if (pc) document.querySelector(".pc-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+    if (pc) document.querySelector(".linux-panel").scrollIntoView({ behavior: "smooth", block: "center" });
   });
 });
 refreshDeviceInfo();
