@@ -17,20 +17,29 @@
 </section>
 <section class="section-heading"><div><div class="eyebrow">REDE LOCAL</div><h2>Controle remoto</h2></div><span class="count">PORTA 8765</span></section>
 <section class="panel">
-<div class="panel-head"><div><h3>Este aparelho é o A51?</h3><p>Inicie o servidor nele para receber comandos do Redmi.</p></div></div>
+<div class="panel-head"><div><h3>Servidor do A51</h3><p>Inicie o servidor no A51 para receber comandos e transmitir a tela.</p></div></div>
 <div class="host-info"><div><small>ENDEREÇO IP</small><strong id="host-ip">—</strong></div><div><small>PIN DE PAREAMENTO</small><strong id="host-pin">—</strong></div></div>
 <div class="actions"><button class="primary-btn" id="start-host">Iniciar servidor</button><button class="secondary-btn" id="accessibility">Ativar controle</button></div>
-<p class="hint" id="host-status">A51 e Redmi precisam estar na mesma rede Wi-Fi. Ative a Acessibilidade no A51 para permitir gestos remotos.</p>
+<p class="hint" id="host-status">A51 e Redmi precisam estar na mesma rede Wi-Fi. A Acessibilidade é necessária para gestos remotos.</p>
 </section>
 <section class="panel">
-<div class="panel-head"><div><h3>Conectar ao A51</h3><p>Use esta parte no Redmi para parear com o servidor.</p></div></div>
+<div class="panel-head"><div><h3>Parear Redmi com A51</h3><p>Informe o IP e o PIN que aparecem no A51.</p></div></div>
 <div class="connect-form"><label>IP do A51<input id="remote-ip" placeholder="Ex.: 192.168.0.15" inputmode="decimal"></label><label>PIN de 6 dígitos<input id="remote-pin" placeholder="123456" inputmode="numeric" maxlength="6"></label><button class="primary-btn" id="pair-btn">Parear Redmi</button></div>
+<p class="hint" id="remote-status">O pareamento libera o touchpad e o espelhamento de tela.</p>
+</section>
+<section class="panel mirror-panel">
+<div class="panel-head"><div><h3>Espelhamento de tela</h3><p>No A51, autorize a captura. No Redmi, conecte para visualizar.</p></div><span class="pill">LAN</span></div>
+<div class="mirror-actions"><button class="primary-btn" id="capture-start">Compartilhar tela do A51</button><button class="secondary-btn" id="capture-stop">Parar captura</button><button class="secondary-btn" id="mirror-connect">Ver tela no Redmi</button></div>
+<div class="screen-frame"><div id="screen-placeholder">Aguardando transmissão do A51…</div><img id="remote-screen" alt="Tela transmitida do A51" hidden></div>
+<p class="hint" id="mirror-status">A captura só começa após a confirmação explícita do Android no A51. O espelhamento funciona pela rede Wi-Fi local.</p>
+</section>
+<section class="panel remote-panel">
+<div class="panel-head"><div><h3>Controle do A51</h3><p>Use o touchpad para tocar ou deslizar na tela remota.</p></div></div>
 <div class="remote-pad-wrap"><div class="pad-label">TOUCHPAD REMOTO · TOQUE OU ARRASTE</div><div id="touchpad" class="touchpad"><span>Toque ou deslize aqui</span></div>
 <div class="remote-buttons"><button data-action="BACK">← Voltar</button><button data-action="HOME">⌂ Início</button><button data-action="RECENTS">▢ Recentes</button><button data-action="NOTIFICATIONS">Notificações</button><button data-action="QUICK_SETTINGS">Configurações rápidas</button></div></div>
-<p class="hint" id="remote-status">Primeiro pareie usando o IP e o PIN mostrados no A51.</p>
 </section>
 <section class="section-heading"><div><div class="eyebrow">MODO PC</div><h2>Ambiente desktop</h2></div></section>
-<section class="panel pc-panel"><div class="pc-symbol">⌘</div><div><h3>Base do modo PC</h3><p>O Android continua sendo o sistema principal. Um desktop Linux isolado será uma etapa futura; o A51 tem limitações de RAM e GPU, então isso precisa ser testado antes de prometer desempenho.</p><span class="pill">LINUX · PRÓXIMA ETAPA</span></div></section>
-<footer><span>VaYron PlayOS <b>0.2.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
+<section class="panel pc-panel"><div class="pc-symbol">⌘</div><div><h3>Linux desktop · em desenvolvimento</h3><p>A próxima fase será preparar um Debian isolado com desktop leve. Isso exige baixar o rootfs e integrar o proot; não é uma função pronta nesta versão.</p><span class="pill">LINUX · PRÓXIMA ETAPA</span></div></section>
+<footer><span>VaYron PlayOS <b>0.3.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
 </main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="app.js"></script>
 </body></html>
