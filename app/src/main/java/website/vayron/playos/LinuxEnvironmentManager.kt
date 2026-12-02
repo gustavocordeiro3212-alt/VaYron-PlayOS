@@ -256,9 +256,9 @@ class LinuxEnvironmentManager(context: Context) {
                         entry.isFile -> {
                             out.parentFile?.mkdirs()
                             out.outputStream().buffered().use { output -> tar.copyTo(output) }
-                            out.setExecutable(entry.mode and 0b001001001 != 0, false)
-                            out.setReadable(entry.mode and 0b100100100 != 0, false)
-                            out.setWritable(entry.mode and 0b010010010 != 0, false)
+                            out.setExecutable((entry.mode and 0b001001001) != 0, false)
+                            out.setReadable((entry.mode and 0b100100100) != 0, false)
+                            out.setWritable((entry.mode and 0b010010010) != 0, false)
                         }
                     }
                 }
