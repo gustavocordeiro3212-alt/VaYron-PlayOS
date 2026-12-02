@@ -11,11 +11,11 @@ android {
         applicationId 'website.vayron.playos'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 4
+        versionName '0.4.0'
     }
 
-    buildTypes {
+    packaging {\n        jniLibs {\n            useLegacyPackaging true\n        }\n    }\n\n    buildTypes {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
