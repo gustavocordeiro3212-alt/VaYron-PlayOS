@@ -39,15 +39,21 @@
 <div class="remote-buttons"><button data-action="BACK">← Voltar</button><button data-action="HOME">⌂ Início</button><button data-action="RECENTS">▢ Recentes</button><button data-action="NOTIFICATIONS">Notificações</button><button data-action="QUICK_SETTINGS">Configurações rápidas</button></div></div>
 </section>
 <section class="section-heading"><div><div class="eyebrow">MODO PC</div><h2>Ambiente desktop</h2></div></section>
-<section class="panel pc-panel"><div class="pc-symbol">⌘</div><div><h3>Debian Linux · ambiente PC</h3><p>Instale o Debian ARM64 verificado e abra um terminal Linux real dentro do PlayOS. O desktop gráfico será adicionado depois.</p><span class="pill">LINUX · FASE 1</span></div></section>
+<section class="panel pc-panel"><div class="pc-symbol">⌘</div><div><h3>Debian Linux · ambiente PC</h3><p>Instale o Debian ARM64 verificado e abra um terminal Linux real dentro do PlayOS. Instale o XFCE leve e acesse a área de trabalho pelo navegador do Redmi.</p><span class="pill">LINUX · FASE 1</span></div></section>
 <section class="panel linux-panel">
 <div class="panel-head"><div><h3>Debian Linux ARM64</h3><p>Ambiente Linux isolado dentro do Android. Não precisa de root nem Termux.</p></div><span class="pill">PROOT</span></div>
 <div class="linux-status"><span class="linux-dot" id="linux-dot"></span><div><strong id="linux-state">Não instalado</strong><small id="linux-detail">O Debian será baixado e verificado antes da instalação.</small></div></div>
 <div class="linux-progress"><div id="linux-progress-bar"></div></div>
 <div class="linux-actions"><button class="primary-btn" id="linux-install">Instalar Debian · ~90 MB</button><button class="secondary-btn" id="linux-start" disabled>Abrir terminal</button><button class="secondary-btn" id="linux-stop" disabled>Fechar terminal</button></div>
 <div class="terminal-wrap"><div class="terminal-title"><span>●</span> debian@vayron:~</div><pre id="linux-output">O terminal aparecerá aqui quando o Debian estiver iniciado.</pre><div class="terminal-input"><span>$</span><input id="linux-command" placeholder="Digite um comando Linux…" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button id="linux-send" disabled>Enviar</button></div></div>
-<p class="hint">A instalação precisa de aproximadamente 1,2 GB livres. O download é validado por SHA-256. O desktop gráfico ainda será integrado numa próxima etapa.</p>
+<div class="desktop-card">
+<div class="desktop-head"><div><h4>Área de trabalho XFCE</h4><p>Desktop Linux com VNC protegido por senha e acesso no navegador via noVNC.</p></div><span class="pill">FASE 2</span></div>
+<div class="desktop-status"><span class="linux-dot" id="desktop-dot"></span><span id="desktop-detail">XFCE ainda não instalado</span></div>
+<div class="linux-actions"><button class="primary-btn" id="desktop-install" disabled>Instalar XFCE · VNC</button><button class="secondary-btn" id="desktop-start" disabled>Iniciar desktop</button><button class="secondary-btn" id="desktop-open" disabled>Abrir no navegador</button><button class="secondary-btn" id="desktop-stop" disabled>Parar desktop</button></div>
+<div class="desktop-password" id="desktop-password" hidden></div>
+</div>
+<p class="hint">O Debian base precisa de cerca de 1,2 GB livres. O desktop gráfico exige mais 2 GB livres para instalar pacotes. O acesso VNC usa senha aleatória de 8 caracteres e deve ficar somente na rede Wi-Fi local.</p>
 </section>
-<footer><span>VaYron PlayOS <b>0.4.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
+<footer><span>VaYron PlayOS <b>0.5.0</b></span><span>FEITO PARA EXPLORAR</span></footer>
 </main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="app.js"></script>
 </body></html>
