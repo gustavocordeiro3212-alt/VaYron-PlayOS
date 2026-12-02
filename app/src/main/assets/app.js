@@ -254,8 +254,59 @@ $("linux-stop").addEventListener("click", () => {
   updateLinuxStatus();
   notify("Terminal fechado.");
 });
+let desktopStatusTimer = null;
+function updateDesktopStatus() {
+  if (!nativeAvailable()) return;
+  try {
+    const s = JSON.parse(PlayOS.desktopStatus());
+    $("desktop-detail").textContent = s.detail || (s.installed ? "Desktop pronto" : "Aguardando instalação do Debian");
+    $("desktop-dot").className = "linux-dot" + (s.running ? " ready" : (s.installing ? " busy" : ""));
+    $("desktop-install").disabled = !JSON.parse(PlayOS.linuxStatus()).installed || s.installed || s.installing;
+    $("desktop-start").disabled = !s.installed || s.running;
+    $("desktop-open").disabled = !s.running;
+    $("desktop-stop").disabled = !s.running;
+    if (s.password && !$("desktop-password").textContent) {
+      $("desktop-password").hidden = false;
+      $("desktop-password").textContent = "Senha VNC: " + s.password;
+    }
+  } catch (_) {}
+}
+$("desktop-install").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  try {
+    const result = JSON.parse(PlayOS.installDesktop());
+    $("desktop-detail").textContent = result.detail || "Instalação do XFCE iniciada";
+    notify("Instalação do desktop iniciada. Pode demorar e baixar vários pacotes.");
+    updateDesktopStatus();
+  } catch (_) { notify("Não foi possível iniciar a instalação do XFCE."); }
+});
+$("desktop-start").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  try {
+    const result = JSON.parse(PlayOS.startDesktop());
+    if (!result.ok) return notify(result.error || "Falha ao iniciar desktop.");
+    $("desktop-password").hidden = false;
+    $("desktop-password").textContent = "Senha VNC: " + result.password + " · Guarde esta senha.";
+    notify("Desktop iniciado. Abra no navegador do Redmi.");
+    updateDesktopStatus();
+  } catch (_) { notify("Erro ao iniciar XFCE/VNC."); }
+});
+$("desktop-open").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  if (!PlayOS.openDesktop()) notify("Não foi possível abrir o endereço. Confira o Wi-Fi e o pareamento.");
+});
+$("desktop-stop").addEventListener("click", () => {
+  if (!nativeAvailable()) return;
+  PlayOS.stopDesktop();
+  $("desktop-password").hidden = true;
+  $("desktop-password").textContent = "";
+  notify("Desktop encerrado.");
+  updateDesktopStatus();
+});
 if (nativeAvailable()) {
   updateLinuxStatus();
   linuxStatusTimer = setInterval(updateLinuxStatus, 1000);
   linuxOutputTimer = setInterval(refreshLinuxOutput, 500);
+  updateDesktopStatus();
+  desktopStatusTimer = setInterval(updateDesktopStatus, 2000);
 }
