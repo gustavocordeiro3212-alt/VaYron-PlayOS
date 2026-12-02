@@ -202,7 +202,7 @@ class LinuxEnvironmentManager(context: Context) {
                     throw IllegalStateException("O desktop precisa de pelo menos 2 GB livres além do Debian.")
                 }
                 desktopDetail = "Atualizando pacotes do Debian"
-                val command = "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends xfce4 xfce4-terminal tigervnc-standalone-server novnc websockify dbus-x11 xfonts-base"
+                val command = "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends xfce4 xfce4-terminal tigervnc-standalone-server novnc websockify dbus-x11 xfonts-base adwaita-icon-theme fonts-dejavu-core"
                 val process = rootProcess("/bin/sh", "-lc", command)
                 process.inputStream.bufferedReader().use { reader ->
                     while (true) {
