@@ -79,7 +79,7 @@ class MainActivity : Activity() {
     override fun onDestroy() { if (::webView.isInitialized) { webView.stopLoading(); webView.destroy() }; super.onDestroy() }
 }
 
-class PlayOsBridge(private val activity: Activity) {
+class PlayOsBridge(private val activity: Activity) {\n    private val linux = LinuxEnvironmentManager(activity)
     @JavascriptInterface
     fun deviceInfo(): String {
         val prefs = activity.getSharedPreferences("playos", Context.MODE_PRIVATE)
