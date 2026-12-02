@@ -138,7 +138,7 @@ class LinuxEnvironmentManager(context: Context) {
                         while (true) {
                             val line = reader.readLine() ?: break
                             synchronized(outputLock) {
-                                output.append(line).append('\\n')
+                                output.append(line).append('\n')
                                 if (output.length > 24000) output.delete(0, output.length - 18000)
                             }
                         }
@@ -155,9 +155,9 @@ class LinuxEnvironmentManager(context: Context) {
     fun command(value: String): String {
         val process = shell
         if (process?.isAlive != true) return JSONObject().put("ok", false).put("error", "O terminal Debian não está aberto.").toString()
-        if (value.length > 2000 || value.contains('\\u0000')) return JSONObject().put("ok", false).put("error", "Comando inválido.").toString()
+        if (value.length > 2000 || value.contains('\u0000')) return JSONObject().put("ok", false).put("error", "Comando inválido.").toString()
         return try {
-            process.outputStream.write((value + "\\n").toByteArray(Charsets.UTF_8))
+            process.outputStream.write((value + "\n").toByteArray(Charsets.UTF_8))
             process.outputStream.flush()
             JSONObject().put("ok", true).toString()
         } catch (e: Exception) {
@@ -243,7 +243,16 @@ class LinuxEnvironmentManager(context: Context) {
                             if (out.exists() || out.isSymbolicLink()) out.delete()
                             android.system.Os.symlink(entry.linkName, out.absolutePath)
                         }
-                        entry.isLink -> throw IllegalStateException("A imagem contém hard link não suportado.")
+                        entry.isLink -> {
+                            val targetName = entry.linkName
+                            if (targetName.startsWith("/") || targetName.split('/').any { it == ".." }) {
+                                throw IllegalStateException("Hard link inválido na imagem Debian.")
+                            }
+                            val target = File(destination, targetName)
+                            if (!target.exists() || target.isSymbolicLink()) throw IllegalStateException("Hard link aponta para um arquivo ausente.")
+                            out.parentFile?.mkdirs()
+                            android.system.Os.link(target.absolutePath, out.absolutePath)
+                        }
                         entry.isFile -> {
                             out.parentFile?.mkdirs()
                             out.outputStream().buffered().use { output -> tar.copyTo(output) }
